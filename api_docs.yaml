@@ -2,20 +2,39 @@ openapi: 3.0.3
 info:
   title: FinGuard API
   version: 1.0.0
-  description: Finance Data Processing and Access Control Backend.
+  description: |
+    Finance Data Processing and Access Control Backend.
+
+    This API provides:
+    - User registration and login with JWT-based authentication
+    - Role-based access control (viewer, analyst, admin)
+    - Financial record CRUD, filtering, pagination, and search
+    - Dashboard analytics (totals, trends, category insights)
+
+    Key documented assumptions:
+    - Monetary values are sent as decimal strings and persisted with exact precision.
+    - Supported record categories are finite and explicit:
+      salary, food, rent, utilities, transport, healthcare, entertainment, investment, other.
+    - Date inputs accept RFC3339 and YYYY-MM-DD formats.
 servers:
   - url: http://localhost:8080
+    description: Local development
+
 tags:
   - name: Health
+    description: Service health endpoints
   - name: Auth
-  - name: Records
+    description: User authentication and registration
   - name: Dashboard
+    description: Aggregate financial insights
+  - name: Records
+    description: Financial record management
 
 paths:
   /health:
     get:
-      tags:
-        - Health
+      tags: [Health]
+      operationId: getHealth
       summary: Health check
       responses:
         '200':
@@ -31,59 +50,59 @@ paths:
 
   /api/v1/register:
     post:
-      tags:
-        - Auth
+      tags: [Auth]
+      operationId: registerUser
       summary: Register a new user
+      description: |
+        Public registration endpoint.
+        Role is required and must be one of viewer, analyst, or admin.
+        Admin role registration is blocked unless creator context is admin.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/RegisterRequest'
+            examples:
+              registerViewer:
+                value:
+                  name: Jane Viewer
+                  email: jane.viewer@example.com
+                  password: StrongPass@123
+                  role: viewer
       responses:
         '201':
-          description: User created
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RegisterResponse'
+          $ref: '#/components/responses/RegisterCreated'
         '400':
-          description: Validation failed
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/BadRequest'
         '403':
-          description: Role restricted operation
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Forbidden'
         '409':
-          description: Email already exists
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Conflict'
         '500':
-          description: Internal server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/InternalServerError'
 
   /api/v1/login:
     post:
-      tags:
-        - Auth
+      tags: [Auth]
+      operationId: loginUser
       summary: Login and receive access token
-      description: Returns access token in JSON and refresh token as HttpOnly cookie.
+      description: |
+        Authenticates user credentials.
+        On success:
+        - Returns access token in response body
+        - Sets refresh_token as HttpOnly cookie
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/LoginRequest'
+            examples:
+              loginUser:
+                value:
+                  email: jane.viewer@example.com
+                  password: StrongPass@123
       responses:
         '200':
           description: Login successful
@@ -95,43 +114,26 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LoginResponse'
+                $ref: '#/components/schemas/LoginResponseEnvelope'
         '400':
-          description: Invalid payload
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/BadRequest'
         '401':
-          description: Invalid credentials
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Unauthorized'
         '403':
-          description: Inactive user
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Forbidden'
         '500':
-          description: Internal server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/InternalServerError'
 
   /api/v1/admin/register:
     post:
-      tags:
-        - Auth
+      tags: [Auth]
+      operationId: adminRegisterUser
       summary: Admin-only user registration
       description: |
-        Requires an admin access token in Authorization header.
-        Header format:
+        Registers users through an admin-protected endpoint.
+
+        Authorization header format:
           Authorization: Bearer <access_token>
-        Example:
-          Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
       security:
         - bearerAuth: []
       requestBody:
@@ -140,50 +142,45 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/RegisterRequest'
+            examples:
+              registerAnalyst:
+                value:
+                  name: Finance Analyst
+                  email: analyst@example.com
+                  password: AnalystStrong@123
+                  role: analyst
       responses:
         '201':
-          description: User created
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RegisterResponse'
+          $ref: '#/components/responses/RegisterCreated'
         '400':
-          description: Validation failed
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/BadRequest'
         '401':
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Unauthorized'
         '403':
-          description: Forbidden
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Forbidden'
         '409':
-          description: Email already exists
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Conflict'
         '500':
-          description: Internal server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/InternalServerError'
 
   /api/v1/dashboard/summary:
     get:
-      tags:
-        - Dashboard
+      tags: [Dashboard]
+      operationId: getDashboardSummary
       summary: Fetch dashboard summary analytics
-      description: Accessible by viewer, analyst, and admin roles.
+      description: |
+        Accessible by viewer, analyst, and admin.
+        Returns all core dashboard metrics in a single response:
+        - total_income
+        - total_expenses
+        - net_balance
+        - category_totals
+        - recent_activity
+        - monthly_trends
+        - weekly_trends
+
+        There are no separate metric-specific endpoints in this version;
+        clients should read the required fields from this response payload.
       security:
         - bearerAuth: []
       responses:
@@ -192,125 +189,74 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DashboardSummaryResponse'
+                $ref: '#/components/schemas/DashboardSummaryResponseEnvelope'
+              examples:
+                summaryExample:
+                  value:
+                    data:
+                      total_income: '10000.00'
+                      total_expenses: '4500.00'
+                      net_balance: '5500.00'
+                      category_totals:
+                        - category: salary
+                          income: '10000.00'
+                          expense: '0.00'
+                          net: '10000.00'
+                        - category: food
+                          income: '0.00'
+                          expense: '1200.00'
+                          net: '-1200.00'
+                      recent_activity: []
+                      monthly_trends: []
+                      weekly_trends: []
         '401':
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Unauthorized'
         '403':
-          description: Forbidden
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Forbidden'
         '500':
-          description: Internal server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/InternalServerError'
 
   /api/v1/records:
     get:
-      tags:
-        - Records
+      tags: [Records]
+      operationId: listRecords
       summary: List financial records
-      description: Accessible by analyst and admin roles.
+      description: |
+        Accessible by analyst and admin.
+
+        Filtering is additive (AND semantics):
+        all provided filters are applied together.
       security:
         - bearerAuth: []
       parameters:
-        - name: page
-          in: query
-          schema:
-            type: integer
-            minimum: 1
-          required: false
-        - name: limit
-          in: query
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-          required: false
-        - name: startDate
-          in: query
-          schema:
-            type: string
-            description: RFC3339 or YYYY-MM-DD
-          required: false
-        - name: endDate
-          in: query
-          schema:
-            type: string
-            description: RFC3339 or YYYY-MM-DD
-          required: false
-        - name: type
-          in: query
-          schema:
-            type: string
-            enum:
-              - income
-              - expense
-          required: false
-        - name: category
-          in: query
-          schema:
-            type: string
-            enum:
-              - salary
-              - food
-              - rent
-              - utilities
-              - transport
-              - healthcare
-              - entertainment
-              - investment
-              - other
-          required: false
-        - name: query
-          in: query
-          schema:
-            type: string
-          required: false
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+        - $ref: '#/components/parameters/RecordType'
+        - $ref: '#/components/parameters/RecordCategory'
+        - $ref: '#/components/parameters/Query'
       responses:
         '200':
           description: Records returned
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ListRecordsResponse'
+                $ref: '#/components/schemas/ListRecordsResponseEnvelope'
         '400':
-          description: Validation failed
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/BadRequest'
         '401':
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Unauthorized'
         '403':
-          description: Forbidden
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Forbidden'
         '500':
-          description: Internal server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/InternalServerError'
 
     post:
-      tags:
-        - Records
+      tags: [Records]
+      operationId: createRecord
       summary: Create financial record
-      description: Accessible by admin role only.
+      description: Accessible by admin only.
       security:
         - bearerAuth: []
       requestBody:
@@ -319,6 +265,15 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateRecordRequest'
+            examples:
+              createSalaryIncome:
+                value:
+                  user_id: d2a88305-bb03-4f27-a8b6-1bdfeda217d7
+                  amount: '1200.50'
+                  type: income
+                  category: salary
+                  date: '2026-04-03T12:00:00Z'
+                  notes: April salary credit
       responses:
         '201':
           description: Record created
@@ -327,45 +282,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/RecordResponseEnvelope'
         '400':
-          description: Validation failed
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/BadRequest'
         '401':
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Unauthorized'
         '403':
-          description: Forbidden
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Forbidden'
         '500':
-          description: Internal server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/InternalServerError'
 
   /api/v1/records/{id}:
     get:
-      tags:
-        - Records
+      tags: [Records]
+      operationId: getRecordById
       summary: Get financial record by ID
-      description: Accessible by analyst and admin roles.
+      description: Accessible by analyst and admin.
       security:
         - bearerAuth: []
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
+        - $ref: '#/components/parameters/RecordIdPath'
       responses:
         '200':
           description: Record found
@@ -374,50 +308,25 @@ paths:
               schema:
                 $ref: '#/components/schemas/RecordResponseEnvelope'
         '400':
-          description: Validation failed
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/BadRequest'
         '401':
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Unauthorized'
         '403':
-          description: Forbidden
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Forbidden'
         '404':
-          description: Record not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/NotFound'
         '500':
-          description: Internal server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/InternalServerError'
 
     put:
-      tags:
-        - Records
+      tags: [Records]
+      operationId: updateRecord
       summary: Update financial record
-      description: Accessible by admin role only.
+      description: Accessible by admin only.
       security:
         - bearerAuth: []
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
+        - $ref: '#/components/parameters/RecordIdPath'
       requestBody:
         required: true
         content:
@@ -432,87 +341,42 @@ paths:
               schema:
                 $ref: '#/components/schemas/RecordResponseEnvelope'
         '400':
-          description: Validation failed
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/BadRequest'
         '401':
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Unauthorized'
         '403':
-          description: Forbidden
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Forbidden'
         '404':
-          description: Record not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/NotFound'
         '500':
-          description: Internal server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/InternalServerError'
 
     delete:
-      tags:
-        - Records
+      tags: [Records]
+      operationId: deleteRecord
       summary: Soft delete financial record
-      description: Accessible by admin role only.
+      description: Accessible by admin only.
       security:
         - bearerAuth: []
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
+        - $ref: '#/components/parameters/RecordIdPath'
       responses:
         '200':
           description: Record deleted
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DeleteRecordResponse'
+                $ref: '#/components/schemas/DeleteRecordResponseEnvelope'
         '400':
-          description: Validation failed
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/BadRequest'
         '401':
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Unauthorized'
         '403':
-          description: Forbidden
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Forbidden'
         '404':
-          description: Record not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/NotFound'
         '500':
-          description: Internal server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/InternalServerError'
 
 components:
   securitySchemes:
@@ -520,21 +384,145 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Send JWT in the Authorization header as `Bearer <access_token>`.
+      description: Supply access token in Authorization header as `Bearer <access_token>`.
+
+  parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+      description: Page number (1-based).
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+      description: Page size with max 100.
+    StartDate:
+      name: startDate
+      in: query
+      required: false
+      schema:
+        type: string
+      description: "Inclusive lower date bound. Supported formats: RFC3339 or YYYY-MM-DD."
+    EndDate:
+      name: endDate
+      in: query
+      required: false
+      schema:
+        type: string
+      description: "Inclusive upper date bound. Supported formats: RFC3339 or YYYY-MM-DD."
+    RecordType:
+      name: type
+      in: query
+      required: false
+      schema:
+        type: string
+        enum: [income, expense]
+      description: Optional record type filter.
+    RecordCategory:
+      name: category
+      in: query
+      required: false
+      schema:
+        type: string
+        enum: [salary, food, rent, utilities, transport, healthcare, entertainment, investment, other]
+      description: Optional category filter.
+    Query:
+      name: query
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Case-insensitive search over notes and category.
+    RecordIdPath:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Financial record identifier.
+
+  responses:
+    BadRequest:
+      description: Invalid payload or validation failure.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: validation failed
+            details: date must be RFC3339 or YYYY-MM-DD
+    Unauthorized:
+      description: Missing/invalid authentication.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: authorization failed
+            details: invalid or expired token
+    Forbidden:
+      description: Role does not have access.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: insufficient role permissions
+            details: role is not allowed for this endpoint
+    NotFound:
+      description: Requested resource does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: record not found
+            details: financial record not found
+    Conflict:
+      description: Resource conflict.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: registration failed
+            details: email already registered
+    InternalServerError:
+      description: Unexpected server-side failure.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: failed to process request
+            details: unexpected internal failure
+    RegisterCreated:
+      description: User registered successfully.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/RegisterResponseEnvelope'
 
   schemas:
     ErrorResponse:
       type: object
-      required:
-        - error
-        - details
+      required: [error, details]
       properties:
         error:
           type: string
-          example: validation failed
         details:
           type: string
-          example: amount must be a valid decimal string
 
     UserResponse:
       type: object
@@ -549,15 +537,10 @@ components:
           format: email
         role:
           type: string
-          enum:
-            - viewer
-            - analyst
-            - admin
+          enum: [viewer, analyst, admin]
         status:
           type: string
-          enum:
-            - active
-            - inactive
+          enum: [active, inactive]
         created_at:
           type: string
           format: date-time
@@ -567,11 +550,7 @@ components:
 
     RegisterRequest:
       type: object
-      required:
-        - name
-        - email
-        - password
-        - role
+      required: [name, email, password, role]
       properties:
         name:
           type: string
@@ -585,14 +564,12 @@ components:
           format: password
           minLength: 8
           maxLength: 72
+          description: Must contain uppercase, lowercase, number, and special character.
         role:
           type: string
-          enum:
-            - viewer
-            - analyst
-            - admin
+          enum: [viewer, analyst, admin]
 
-    RegisterResponse:
+    RegisterResponseEnvelope:
       type: object
       properties:
         message:
@@ -603,9 +580,7 @@ components:
 
     LoginRequest:
       type: object
-      required:
-        - email
-        - password
+      required: [email, password]
       properties:
         email:
           type: string
@@ -619,11 +594,11 @@ components:
       properties:
         access_token:
           type: string
-          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+          description: JWT access token used for Authorization header.
         user:
           $ref: '#/components/schemas/UserResponse'
 
-    LoginResponse:
+    LoginResponseEnvelope:
       type: object
       properties:
         message:
@@ -634,77 +609,48 @@ components:
 
     CreateRecordRequest:
       type: object
-      required:
-        - user_id
-        - amount
-        - type
-        - category
-        - date
+      required: [user_id, amount, type, category, date]
       properties:
         user_id:
           type: string
           format: uuid
+          description: Existing user identifier for whom the record is created.
         amount:
           type: string
-          description: Decimal string to preserve precision
+          description: Decimal string (precision-safe monetary input).
           example: '1200.50'
         type:
           type: string
-          enum:
-            - income
-            - expense
+          enum: [income, expense]
         category:
           type: string
-          enum:
-            - salary
-            - food
-            - rent
-            - utilities
-            - transport
-            - healthcare
-            - entertainment
-            - investment
-            - other
+          enum: [salary, food, rent, utilities, transport, healthcare, entertainment, investment, other]
         date:
           type: string
-          description: RFC3339 or YYYY-MM-DD
+          description: RFC3339 or YYYY-MM-DD.
           example: '2026-04-03T12:00:00Z'
         notes:
           type: string
           maxLength: 2000
+          description: Optional contextual note for the transaction.
 
     UpdateRecordRequest:
       type: object
-      required:
-        - amount
-        - type
-        - category
-        - date
+      required: [amount, type, category, date]
       properties:
         amount:
           type: string
-          description: Decimal string to preserve precision
-          example: '1200.50'
+          description: Decimal string (precision-safe monetary input).
+          example: '950.00'
         type:
           type: string
-          enum:
-            - income
-            - expense
+          enum: [income, expense]
         category:
           type: string
-          enum:
-            - salary
-            - food
-            - rent
-            - utilities
-            - transport
-            - healthcare
-            - entertainment
-            - investment
-            - other
+          enum: [salary, food, rent, utilities, transport, healthcare, entertainment, investment, other]
         date:
           type: string
-          description: RFC3339 or YYYY-MM-DD
+          description: RFC3339 or YYYY-MM-DD.
           example: '2026-04-03'
         notes:
           type: string
@@ -724,21 +670,10 @@ components:
           example: '1200.50'
         type:
           type: string
-          enum:
-            - income
-            - expense
+          enum: [income, expense]
         category:
           type: string
-          enum:
-            - salary
-            - food
-            - rent
-            - utilities
-            - transport
-            - healthcare
-            - entertainment
-            - investment
-            - other
+          enum: [salary, food, rent, utilities, transport, healthcare, entertainment, investment, other]
         date:
           type: string
           format: date-time
@@ -768,7 +703,7 @@ components:
           type: integer
           format: int64
 
-    ListRecordsResponse:
+    ListRecordsResponseEnvelope:
       type: object
       properties:
         data:
@@ -778,7 +713,7 @@ components:
         pagination:
           $ref: '#/components/schemas/PaginationMeta'
 
-    DeleteRecordResponse:
+    DeleteRecordResponseEnvelope:
       type: object
       properties:
         message:
@@ -845,7 +780,7 @@ components:
           items:
             $ref: '#/components/schemas/TrendPoint'
 
-    DashboardSummaryResponse:
+    DashboardSummaryResponseEnvelope:
       type: object
       properties:
         data:

@@ -1,161 +1,260 @@
 # FinGuard
 
-FinGuard is a production-grade REST API for Finance Data Processing and Access Control. It demonstrates backend architecture, secure authentication, role-based authorization, financial record lifecycle management, and summary analytics APIs for dashboard use cases.
+Finance Data Processing and Access Control Backend.
 
-## Objective Alignment
+This project was built for backend assessment around API design, data modeling, business logic, access control, validation, and documentation quality.
 
-This implementation is designed to satisfy the technical assessment goals:
-- Clear backend architecture and separation of concerns
-- Correct data modeling and persistence
-- Business logic in services, not controllers
-- Strict backend-level access control
-- Validation and reliable error handling
-- Analytics and aggregation APIs beyond CRUD
+## 1. What This Project Solves
 
-## Tech Stack
+FinGuard models a finance dashboard backend where users with different roles interact with financial records and summary analytics.
 
-- Language: Go
-- Framework: Gin
-- Database: PostgreSQL
-- ORM: GORM
-- Authentication: JWT (access token + refresh token cookie)
-- Precision Library: github.com/shopspring/decimal
+It supports:
+- user registration/login
+- role-based permissions
+- financial record CRUD
+- filtered/paginated listing
+- dashboard aggregation APIs
+- consistent error handling
+- PostgreSQL persistence with precision-safe monetary fields
 
-## Project Structure
+## 2. Requirement Coverage Mapping
 
-```text
-finguard/
-  cmd/finguard/main.go
-  pkg/
-    config/
-    database/
-    models/
-    helpers/
-    services/
-    controllers/
-    middlewares/
-    routes/
-  app/app.go
-  api_docs.yaml
-  README.md
+### Core Requirement 1: User and Role Management
+- Implemented user model with role and status fields
+- Roles: viewer, analyst, admin (explicit strings)
+- Registration/login implemented
+- Role-based restrictions enforced in middleware and route groups
+
+### Core Requirement 2: Financial Records Management
+- FinancialRecord model implemented with:
+  - amount
+  - type (income/expense)
+  - category
+  - date
+  - notes
+- APIs for create/view/update/delete
+- List API supports filtering by date range/type/category
+
+### Core Requirement 3: Dashboard Summary APIs
+- Aggregation endpoints provide:
+  - total income
+  - total expenses
+  - net balance
+  - category-wise totals
+  - recent activity
+  - monthly and weekly trends
+
+### Core Requirement 4: Access Control Logic
+- Middleware-based RBAC implemented
+- Viewer: dashboard summary only
+- Analyst: dashboard + record read/list/filter
+- Admin: full record CRUD + admin registration flow
+
+### Core Requirement 5: Validation and Error Handling
+- Request validation done at controller layer
+- Domain validations in service layer
+- Consistent error payload format:
+  {
+    "error": "brief description",
+    "details": "specific reason"
+  }
+- Status code discipline:
+  - 200/201
+  - 400
+  - 401
+  - 403
+  - 404
+  - 409
+  - 500
+
+### Core Requirement 6: Data Persistence
+- PostgreSQL used for relational storage
+- GORM used as ORM
+- Soft delete support on financial records
+
+### Optional Enhancements Implemented
+- JWT auth with access token + refresh cookie
+- Pagination and search
+- Soft deletes
+- Rate limiting middleware
+- OpenAPI documentation
+
+## 3. System Design and Architecture
+
+### Layered Design
+- routes: endpoint registration and middleware composition
+- middlewares: security headers, CORS, auth, RBAC, rate limiting
+- controllers: HTTP parsing, validation, response shaping
+- services: business rules + DB query orchestration
+- models: data entities and typed constants
+- helpers: shared utilities (password hashing and JWT generation)
+
+### Request Flow (Protected Endpoint)
+1. Request hits Gin router
+2. Security headers middleware adds hardening response headers
+3. CORS middleware handles preflight and headers
+4. Rate limiter enforces per-IP traffic limits
+5. Auth middleware validates JWT
+6. Role middleware enforces endpoint permissions
+7. Controller parses and validates input
+8. Service applies business rules and queries DB
+9. Controller returns standardized response
+
+### Why this architecture
+- Clear separation of concerns
+- Testability and maintainability
+- Centralized security controls
+- Predictable request lifecycle
+
+## 4. Data Flow and Query Strategy
+
+### Record listing
+- Supports page/limit
+- Applies optional filters with AND semantics
+- Uses ILIKE search on notes/category
+- Counts total first, then applies offset/limit ordering
+
+### Dashboard summary
+- Uses SQL-level aggregation through GORM
+- Avoids in-memory aggregation loops
+- Trend grouping uses DATE_TRUNC for weekly/monthly windows
+
+## 5. RBAC Matrix
+
+- GET /api/v1/dashboard/summary: viewer, analyst, admin
+- GET /api/v1/records: analyst, admin
+- GET /api/v1/records/:id: analyst, admin
+- POST /api/v1/records: admin
+- PUT /api/v1/records/:id: admin
+- DELETE /api/v1/records/:id: admin
+- POST /api/v1/admin/register: admin
+
+## 5.1 How to Fetch Total Income/Expense/Net/Category/Recent/Trends
+
+Use a single endpoint:
+- GET /api/v1/dashboard/summary
+
+This endpoint returns all requested dashboard metrics together:
+- total_income
+- total_expenses
+- net_balance
+- category_totals
+- recent_activity
+- monthly_trends
+- weekly_trends
+
+Example:
+
+```bash
+curl -X GET http://localhost:8080/api/v1/dashboard/summary \\
+  -H "Authorization: Bearer <access_token>"
 ```
 
-## API Architecture and Data Flow
-
-### Request Lifecycle
-
-1. Request enters Gin router in `pkg/routes/api.go`.
-2. Protected routes pass through:
-   - IP-based Rate Limiter middleware
-   - JWT Auth middleware
-   - Role middleware (RBAC policy)
-3. Controller validates request payload and query inputs.
-4. Controller calls service layer.
-5. Service layer executes business rules and GORM queries.
-6. Response is returned as JSON.
-
-### Layered Responsibilities
-
-- `models`: Database entities and enum-like constants (explicit strings, no iota)
-- `services`: Domain logic, persistence operations, analytics queries
-- `controllers`: HTTP mapping, validation, and response formatting
-- `middlewares`: Auth, RBAC, and rate limiting
-- `routes`: Endpoint registration and middleware composition
-
-## Authentication and Access Control (RBAC)
-
-### Roles
-
-- `viewer`: dashboard summary read-only
-- `analyst`: dashboard summary + financial records read/list/filter
-- `admin`: full CRUD on financial records + admin-protected user registration
-
-### RBAC Matrix
-
-- `GET /api/v1/dashboard/summary`: viewer, analyst, admin
-- `GET /api/v1/records`: analyst, admin
-- `GET /api/v1/records/:id`: analyst, admin
-- `POST /api/v1/records`: admin
-- `PUT /api/v1/records/:id`: admin
-- `DELETE /api/v1/records/:id`: admin
-
-### Auth Design
-
-- Access token returned in login response JSON.
-- Refresh token stored as `HttpOnly` cookie (`refresh_token`).
-- JWT claims include `user_id`, `email`, `role`.
-
-## Financial Records Design
-
-`FinancialRecord` includes:
-- `id` (UUID)
-- `user_id` (UUID FK)
-- `amount` (decimal, precision-safe)
-- `type` (`income` | `expense`)
-- `category` (explicit constants such as `salary`, `food`, `rent`, `utilities`, etc.)
-- `date`
-- `notes`
-- `created_at`, `updated_at`, `deleted_at` (soft delete)
-
-Indexes are applied on `type`, `category`, and `date` for analytics query performance.
-
-## Business Logic Coverage
-
-### Financial Records
-
-- Create
-- Get by ID
-- Update
-- Soft Delete
-- List with:
-  - Pagination (`page`, `limit`)
-  - Filtering (`startDate`, `endDate`, `type`, `category`)
-  - Search (`query` on notes/category)
-
-### Dashboard Summary APIs
-
-Implemented using SQL/GORM aggregations (not in-memory loops):
-- Total income
-- Total expenses
-- Net balance
-- Category-wise totals
-- Recent activity (latest 10)
-- Monthly trends
-- Weekly trends
-
-## Validation and Error Handling
-
-- Controllers validate incoming data and query params.
-- Error responses use consistent structure:
+Response shape:
 
 ```json
 {
-  "error": "brief description",
-  "details": "specific reason"
+  "data": {
+    "total_income": "10000.00",
+    "total_expenses": "4500.00",
+    "net_balance": "5500.00",
+    "category_totals": [
+      {
+        "category": "salary",
+        "income": "10000.00",
+        "expense": "0.00",
+        "net": "10000.00"
+      }
+    ],
+    "recent_activity": [],
+    "monthly_trends": [],
+    "weekly_trends": []
+  }
 }
 ```
 
-Status codes used:
-- `200` OK
-- `201` Created
-- `400` Bad Request
-- `401` Unauthorized
-- `403` Forbidden
-- `404` Not Found
-- `500` Internal Server Error
+If you only need one metric (for example net balance), read that field from the same response payload.
 
-## Setup and Installation
+## 6. Assumptions Made (Explicit)
+
+1. Monetary values are transmitted as decimal strings
+- Reason: prevent floating-point rounding issues
+
+2. Allowed categories are finite and fixed in this phase
+- salary
+- food
+- rent
+- utilities
+- transport
+- healthcare
+- entertainment
+- investment
+- other
+- Reason: stable grouping for analytics and cleaner validation rules
+
+3. Date input format accepts RFC3339 and YYYY-MM-DD
+- Reason: developer convenience for API clients while preserving consistent parsing
+
+4. Admin can create records for any existing user_id
+- Reason: aligns with administrative management capability
+
+5. Analyst can read all records, not only self-owned records
+- Reason: supports dashboard/insight use cases in assessment scenario
+
+6. First admin bootstrap may require DB role promotion once
+- Reason: public registration flow blocks admin role creation unless creator is already admin
+
+7. Timezone normalization is handled in UTC at response boundaries
+- Reason: avoid local timezone drift in dashboard trends and comparisons
+
+## 7. Tradeoffs Considered
+
+### Decimal vs Float
+- Chosen: decimal
+- Tradeoff: manual string parsing overhead
+- Benefit: exact monetary precision
+
+### Soft Delete vs Hard Delete
+- Chosen: soft delete
+- Tradeoff: hidden records remain in DB unless explicitly queried unscoped
+- Benefit: recoverability and auditability
+
+### Middleware-centric RBAC vs inline checks
+- Chosen: middleware-centric
+- Tradeoff: route setup is more explicit/verbose
+- Benefit: policy is centralized and consistent
+
+### PostgreSQL relational model vs document store
+- Chosen: PostgreSQL
+- Tradeoff: stricter schema management
+- Benefit: strong constraints + efficient aggregations + reliable filtering
+
+### In-memory rate limiting vs external shared limiter
+- Chosen: in-memory per-instance limiter
+- Tradeoff: not globally shared across multiple app instances
+- Benefit: simple, fast, and sufficient for single-node assessment scope
+
+## 8. Error Handling Strategy
+
+All failures return:
+- error: short category message
+- details: actionable context
+
+Examples:
+- invalid request payload
+- validation failed
+- authorization failed
+- insufficient role permissions
+- record not found
+
+## 9. Setup and Run
 
 ### Prerequisites
-
 - Go 1.25+
 - PostgreSQL 13+
 
-### Environment
+### Environment (.env)
 
-Create `.env`:
-
-```env
 DB_HOST=localhost
 DB_PORT=5432
 DB_USER=postgres
@@ -164,57 +263,40 @@ DB_NAME=finguard
 JWT_SECRET=replace_with_a_strong_secret_min_32_chars
 PORT=8080
 GIN_MODE=debug
-```
 
 ### Run
 
-```bash
 go mod tidy
 go run ./cmd/finguard
-```
 
-Server starts on `http://localhost:8080`.
+### Verify
 
-## Assumptions Made
+- Health: GET http://localhost:8080/health
+- OpenAPI spec: api_docs.yaml
 
-1. Financial amounts are accepted as decimal strings and persisted using decimal-aware numeric columns.
-2. Category set is explicit and controlled via constants for predictable analytics grouping.
-3. Date inputs accept RFC3339 or `YYYY-MM-DD` for operational flexibility.
-4. Analysts are allowed read access across records (not only own records) to support insight workflows.
-5. Rate limiting is applied to protected API surface as abuse protection.
+## 10. Admin Bootstrap (Practical Note)
 
-## Tradeoffs Considered
+Because admin self-registration is intentionally restricted:
+1. Register a normal user
+2. Promote role to admin in DB once
+3. Login as admin
+4. Use /api/v1/admin/register for further role-managed user creation
 
-1. **Decimal vs Float**
-   - Chosen: Decimal for monetary precision.
-   - Tradeoff: Slightly more parsing overhead but avoids rounding drift.
+## 11. API Documentation
 
-2. **Soft Delete vs Hard Delete**
-   - Chosen: Soft delete for auditability and safer recovery.
-   - Tradeoff: Queries must account for deleted records, but GORM handles this by default.
+OpenAPI specification in api_docs.yaml includes:
+- endpoint contracts
+- request/response schemas
+- shared components
+- security definitions
+- role-protected route behavior
+- validation and error response models
 
-3. **Relational PostgreSQL vs NoSQL**
-   - Chosen: PostgreSQL for relational integrity, aggregations, and indexing.
-   - Tradeoff: Schema evolution needs migrations, but domain consistency improves.
+## 12. Current Scope Status
 
-4. **Middleware RBAC vs Inline Controller Checks**
-   - Chosen: Middleware for centralized policy enforcement.
-   - Tradeoff: Adds route-level composition complexity but improves maintainability.
+- Phase 1: setup + auth + user model + base RBAC
+- Phase 2: financial records domain and CRUD/list features
+- Phase 3: dashboard analytics endpoints
+- Phase 4: access control hardening, rate limiting, and documentation quality
 
-5. **Single service query layer vs repository abstraction**
-   - Chosen: Service + GORM for faster delivery and clear logic ownership.
-   - Tradeoff: Larger service files, but still maintainable with explicit boundaries.
-
-## API Documentation
-
-- OpenAPI Spec: `api_docs.yaml`
-- Covers all auth, records, and dashboard endpoints with request/response schemas and security definitions.
-
-## Current Completion Status
-
-- Phase 1: Project setup + JWT auth + user model + base RBAC
-- Phase 2: Financial record model + CRUD + filtering/pagination/search
-- Phase 3: Dashboard summaries + trend analytics
-- Phase 4: Access control hardening + rate limiting + documentation updates
-
-FinGuard is structured to be clear, maintainable, and extensible for further enterprise features such as audit trails, policy engines, background jobs, and reporting exports.
+This implementation prioritizes clarity, correctness, and maintainability while keeping design choices explicit and documented.
