@@ -25,6 +25,8 @@ tags:
     description: Service health endpoints
   - name: Auth
     description: User authentication and registration
+  - name: Users
+    description: Admin-only user management operations
   - name: Dashboard
     description: Aggregate financial insights
   - name: Records
@@ -160,6 +162,96 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/users:
+    get:
+      tags: [Users]
+      operationId: listUsers
+      summary: List all users
+      description: Admin-only endpoint to fetch all users. Password hashes are never returned.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Users returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsersListResponseEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/users/{id}/status:
+    put:
+      tags: [Users]
+      operationId: updateUserStatus
+      summary: Update user status
+      description: Admin-only endpoint to activate or deactivate a user account.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserStatusRequest'
+      responses:
+        '200':
+          description: User status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponseEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/users/{id}/role:
+    put:
+      tags: [Users]
+      operationId: updateUserRole
+      summary: Update user role
+      description: Admin-only endpoint to change a user's role.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRoleRequest'
+      responses:
+        '200':
+          description: User role updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponseEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -451,6 +543,14 @@ components:
         type: string
         format: uuid
       description: Financial record identifier.
+    UserIdPath:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: User identifier.
 
   responses:
     BadRequest:
@@ -548,6 +648,20 @@ components:
           type: string
           format: date-time
 
+    UserResponseEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/UserResponse'
+
+    UsersListResponseEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserResponse'
+
     RegisterRequest:
       type: object
       required: [name, email, password, role]
@@ -606,6 +720,22 @@ components:
           example: login successful
         data:
           $ref: '#/components/schemas/LoginData'
+
+    UpdateUserStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [active, inactive]
+
+    UpdateUserRoleRequest:
+      type: object
+      required: [role]
+      properties:
+        role:
+          type: string
+          enum: [viewer, analyst, admin]
 
     CreateRecordRequest:
       type: object

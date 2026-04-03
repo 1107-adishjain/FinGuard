@@ -19,6 +19,7 @@ func SetupRouter(application *app.Application) *gin.Engine {
 
 	recordController := controllers.NewRecordController(services.NewRecordService(application.DB))
 	dashboardController := controllers.NewDashboardController(services.NewDashboardService(application.DB))
+	userController := controllers.NewUserController(services.NewUserService(application.DB))
 
 	router.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
@@ -50,6 +51,14 @@ func SetupRouter(application *app.Application) *gin.Engine {
 		records.POST("", middlewares.AllowRecordWriteRoles(), recordController.Create)
 		records.PUT("/:id", middlewares.AllowRecordWriteRoles(), recordController.Update)
 		records.DELETE("/:id", middlewares.AllowRecordWriteRoles(), recordController.Delete)
+	}
+
+	users := protected.Group("/users")
+	users.Use(middlewares.AllowAdminOnly())
+	{
+		users.GET("", userController.ListUsers)
+		users.PUT("/:id/status", userController.UpdateStatus)
+		users.PUT("/:id/role", userController.UpdateRole)
 	}
 
 	return router

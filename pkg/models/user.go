@@ -58,3 +58,12 @@ func IsValidRole(role UserRole) bool {
 		return false
 	}
 }
+
+func IsValidStatus(status UserStatus) bool {
+	switch status {
+	case StatusActive, StatusInactive:
+		return true
+	default:
+		return false
+	}
+}

@@ -89,6 +89,8 @@ It supports:
 - models: data entities and typed constants
 - helpers: shared utilities (password hashing and JWT generation)
 
+User management uses a dedicated controller to keep admin account-management endpoints separate from authentication handlers, preserving clear controller boundaries and consistent validation/error mapping.
+
 ### Request Flow (Protected Endpoint)
 1. Request hits Gin router
 2. Security headers middleware adds hardening response headers
@@ -121,6 +123,9 @@ It supports:
 
 ## 5. RBAC Matrix
 
+- GET /api/v1/users: admin
+- PUT /api/v1/users/:id/status: admin
+- PUT /api/v1/users/:id/role: admin
 - GET /api/v1/dashboard/summary: viewer, analyst, admin
 - GET /api/v1/records: analyst, admin
 - GET /api/v1/records/:id: analyst, admin
@@ -297,6 +302,6 @@ OpenAPI specification in api_docs.yaml includes:
 - Phase 1: setup + auth + user model + base RBAC
 - Phase 2: financial records domain and CRUD/list features
 - Phase 3: dashboard analytics endpoints
-- Phase 4: access control hardening, rate limiting, and documentation quality
+- Phase 4: access control hardening, rate limiting, user management APIs, and documentation quality
 
 This implementation prioritizes clarity, correctness, and maintainability while keeping design choices explicit and documented.

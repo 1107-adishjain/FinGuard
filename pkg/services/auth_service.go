@@ -16,7 +16,7 @@ var (
 	ErrEmailAlreadyExists = errors.New("email already registered")
 	ErrInvalidCredentials = errors.New("invalid email or password")
 	ErrAdminRoleForbidden = errors.New("admin role creation requires admin privileges")
-	ErrInactiveUser       = errors.New("user is inactive")
+	ErrInactiveUser       = errors.New("account is deactivated")
 	ErrRoleRequired       = errors.New("role is required")
 	ErrInvalidRole        = errors.New("invalid role")
 	ErrWeakPassword       = errors.New("password must be at least 8 characters and include uppercase, lowercase, number, and special character")
