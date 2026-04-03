@@ -38,9 +38,15 @@ func main() {
 	// Auto-migrate models
 	err = db.AutoMigrate(&models.User{})
 	if err != nil {
-		log.Fatalf("Error migrating database: %v", err)
+		log.Fatalf("Error migrating user model: %v", err)
 	}
-	log.Println("✓ Database migration completed successfully")
+	log.Println("✓ User model migration completed successfully")
+
+	err = db.AutoMigrate(&models.FinancialRecord{})
+	if err != nil {
+		log.Fatalf("Error migrating financial record model: %v", err)
+	}
+	log.Println("✓ Financial record model migration completed successfully")
 
 	// Initialize application
 	application := app.New(config, db)

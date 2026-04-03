@@ -44,7 +44,7 @@ func Register(app *app.Application) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var req RegisterRequest
 		if err := c.ShouldBindJSON(&req); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request payload", "details": err.Error()})
+			writeError(c, http.StatusBadRequest, "invalid request payload", err.Error())
 			return
 		}
 
@@ -60,15 +60,15 @@ func Register(app *app.Application) gin.HandlerFunc {
 		if err != nil {
 			switch {
 			case errors.Is(err, services.ErrEmailAlreadyExists):
-				c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+				writeError(c, http.StatusConflict, "registration failed", err.Error())
 			case errors.Is(err, services.ErrWeakPassword):
-				c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+				writeError(c, http.StatusBadRequest, "validation failed", err.Error())
 			case errors.Is(err, services.ErrRoleRequired), errors.Is(err, services.ErrInvalidRole):
-				c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+				writeError(c, http.StatusBadRequest, "validation failed", err.Error())
 			case errors.Is(err, services.ErrAdminRoleForbidden):
-				c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
+				writeError(c, http.StatusForbidden, "registration failed", err.Error())
 			default:
-				c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to register user"})
+				writeError(c, http.StatusInternalServerError, "failed to register user", err.Error())
 			}
 			return
 		}
@@ -82,7 +82,7 @@ func Login(app *app.Application) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var req LoginRequest
 		if err := c.ShouldBindJSON(&req); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request payload", "details": err.Error()})
+			writeError(c, http.StatusBadRequest, "invalid request payload", err.Error())
 			return
 		}
 
@@ -91,11 +91,11 @@ func Login(app *app.Application) gin.HandlerFunc {
 		if err != nil {
 			switch {
 			case errors.Is(err, services.ErrInvalidCredentials):
-				c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+				writeError(c, http.StatusUnauthorized, "login failed", err.Error())
 			case errors.Is(err, services.ErrInactiveUser):
-				c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
+				writeError(c, http.StatusForbidden, "login failed", err.Error())
 			default:
-				c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to login"})
+				writeError(c, http.StatusInternalServerError, "failed to login", err.Error())
 			}
 			return
 		}

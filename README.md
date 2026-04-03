@@ -1,204 +1,220 @@
 # FinGuard
 
-A robust, production-ready REST API for finance data processing and access control.
+FinGuard is a production-grade REST API for Finance Data Processing and Access Control. It demonstrates backend architecture, secure authentication, role-based authorization, financial record lifecycle management, and summary analytics APIs for dashboard use cases.
 
-## Architecture Overview
+## Objective Alignment
 
-FinGuard is built with a clean package structure following production Go standards:
-- **Separation of concerns**: Config, database, models, services, handlers, middleware, routes
-- **Dependency injection**: Application struct holds all dependencies
-- **Graceful shutdown**: Context-aware server lifecycle management
-- **JWT authentication**: Stateless token-based auth with access/refresh tokens
-- **Role-based access control**: Viewer, Analyst, Admin roles with middleware protection
+This implementation is designed to satisfy the technical assessment goals:
+- Clear backend architecture and separation of concerns
+- Correct data modeling and persistence
+- Business logic in services, not controllers
+- Strict backend-level access control
+- Validation and reliable error handling
+- Analytics and aggregation APIs beyond CRUD
 
 ## Tech Stack
 
 - Language: Go
-- Framework: Gin (with default logging & recovery middleware)
+- Framework: Gin
 - Database: PostgreSQL
 - ORM: GORM
-- Authentication: JWT (access + refresh tokens)
+- Authentication: JWT (access token + refresh token cookie)
+- Precision Library: github.com/shopspring/decimal
 
 ## Project Structure
 
-```
+```text
 finguard/
-├── app/
-│   └── app.go              # Application dependency container
-├── cmd/
-│   └── finguard/
-│       └── main.go         # Server bootstrap & graceful shutdown
-├── pkg/
-│   ├── config/             # Environment & config loading
-│   ├── database/           # PostgreSQL GORM initialization
-│   ├── models/             # User model with roles & GORM soft deletes
-│   ├── services/           # AuthService business logic
-│   ├── controllers/        # HTTP controller functions for auth endpoints
-│   ├── middlewares/        # JWT auth & role-based authorization
-│   ├── helpers/            # Password hashing & JWT token utilities
-│   └── routes/             # Router setup & endpoint definitions
-├── .env                    # Environment variables (DO NOT commit)
-├── .gitignore
-├── README.md
-└── api_docs.yaml           # OpenAPI 3.0 specification
+  cmd/finguard/main.go
+  pkg/
+    config/
+    database/
+    models/
+    helpers/
+    services/
+    controllers/
+    middlewares/
+    routes/
+  app/app.go
+  api_docs.yaml
+  README.md
 ```
 
-## Phase 1: Project Setup & JWT Authentication
+## API Architecture and Data Flow
 
-**Goal**: Establish a secure foundation with user registration, login, and role-based access control.
+### Request Lifecycle
 
-### Deliverables
+1. Request enters Gin router in `pkg/routes/api.go`.
+2. Protected routes pass through:
+   - IP-based Rate Limiter middleware
+   - JWT Auth middleware
+   - Role middleware (RBAC policy)
+3. Controller validates request payload and query inputs.
+4. Controller calls service layer.
+5. Service layer executes business rules and GORM queries.
+6. Response is returned as JSON.
 
-#### 1. Configuration & Database
-- ✓ Load secrets from `.env` file with validation
-- ✓ PostgreSQL connection pooling via GORM
-- ✓ User model with UUID primary key, email uniqueness, soft deletes
+### Layered Responsibilities
 
-#### 2. User Model
-- ✓ Fields: ID (UUID), Name, Email, PasswordHash, Role, Status
-- ✓ Role constants: `viewer`, `analyst`, `admin`
-- ✓ Status constants: `active`, `inactive`
-- ✓ Timestamps: CreatedAt, UpdatedAt, DeletedAt (soft delete)
+- `models`: Database entities and enum-like constants (explicit strings, no iota)
+- `services`: Domain logic, persistence operations, analytics queries
+- `controllers`: HTTP mapping, validation, and response formatting
+- `middlewares`: Auth, RBAC, and rate limiting
+- `routes`: Endpoint registration and middleware composition
 
-#### 3. Authentication
-- ✓ Password hashing using bcrypt (cost=12)
-- ✓ JWT token generation (access: 10 min, refresh: 7 days)
-- ✓ JWT validation with claims extraction
-- ✓ Global JWT secret loaded from environment
+## Authentication and Access Control (RBAC)
 
-#### 4. Authorization
-- ✓ JWT parser middleware with Bearer token extraction
-- ✓ Role-based access control middleware (struct-based, no maps)
-- ✓ Context injection of authenticated user ID and role
+### Roles
 
-#### 5. API Endpoints (Public)
-- `POST /api/v1/register` - User registration (defaults to `viewer` role)
-- `POST /api/v1/login` - Authentication returning access + refresh tokens
+- `viewer`: dashboard summary read-only
+- `analyst`: dashboard summary + financial records read/list/filter
+- `admin`: full CRUD on financial records + admin-protected user registration
 
-#### 6. API Endpoints (Protected)
-- `POST /api/v1/admin/register` - Admin-only user creation (requires `admin` role)
+### RBAC Matrix
 
-#### 7. Server
-- ✓ Graceful shutdown (20s timeout for in-flight requests)
-- ✓ Signal handling (SIGINT, SIGTERM)
-- ✓ Clean logging at startup and shutdown
-- ✓ HTTP timeouts configured (Read: 10m, Write: 10m, Idle: 60m)
+- `GET /api/v1/dashboard/summary`: viewer, analyst, admin
+- `GET /api/v1/records`: analyst, admin
+- `GET /api/v1/records/:id`: analyst, admin
+- `POST /api/v1/records`: admin
+- `PUT /api/v1/records/:id`: admin
+- `DELETE /api/v1/records/:id`: admin
 
-### Response Format
+### Auth Design
 
-#### Login Success (200 OK)
+- Access token returned in login response JSON.
+- Refresh token stored as `HttpOnly` cookie (`refresh_token`).
+- JWT claims include `user_id`, `email`, `role`.
+
+## Financial Records Design
+
+`FinancialRecord` includes:
+- `id` (UUID)
+- `user_id` (UUID FK)
+- `amount` (decimal, precision-safe)
+- `type` (`income` | `expense`)
+- `category` (explicit constants such as `salary`, `food`, `rent`, `utilities`, etc.)
+- `date`
+- `notes`
+- `created_at`, `updated_at`, `deleted_at` (soft delete)
+
+Indexes are applied on `type`, `category`, and `date` for analytics query performance.
+
+## Business Logic Coverage
+
+### Financial Records
+
+- Create
+- Get by ID
+- Update
+- Soft Delete
+- List with:
+  - Pagination (`page`, `limit`)
+  - Filtering (`startDate`, `endDate`, `type`, `category`)
+  - Search (`query` on notes/category)
+
+### Dashboard Summary APIs
+
+Implemented using SQL/GORM aggregations (not in-memory loops):
+- Total income
+- Total expenses
+- Net balance
+- Category-wise totals
+- Recent activity (latest 10)
+- Monthly trends
+- Weekly trends
+
+## Validation and Error Handling
+
+- Controllers validate incoming data and query params.
+- Error responses use consistent structure:
+
 ```json
 {
-  "message": "login successful",
-  "data": {
-    "access_token": "eyJhbGc...",
-    "refresh_token": "eyJhbGc...",
-    "user": {
-      "id": "550e8400-e29b-41d4-a716-446655440000",
-      "name": "John Doe",
-      "email": "john@example.com",
-      "role": "viewer",
-      "status": "active",
-      "created_at": "2026-04-03T10:00:00Z",
-      "updated_at": "2026-04-03T10:00:00Z"
-    }
-  }
+  "error": "brief description",
+  "details": "specific reason"
 }
 ```
 
-#### Error Handling
-- `400 Bad Request` - Invalid payload or validation
-- `401 Unauthorized` - Invalid credentials
-- `403 Forbidden` - Insufficient permissions or inactive user
-- `409 Conflict` - Email already registered
-- `500 Internal Server Error` - Server error
+Status codes used:
+- `200` OK
+- `201` Created
+- `400` Bad Request
+- `401` Unauthorized
+- `403` Forbidden
+- `404` Not Found
+- `500` Internal Server Error
 
-## Quick Start
+## Setup and Installation
 
 ### Prerequisites
+
 - Go 1.25+
 - PostgreSQL 13+
-- `migrate` CLI (optional, for migrations)
 
-### Setup
+### Environment
 
-1. Clone the repository
-   ```bash
-   git clone <repo>
-   cd finguard
-   ```
+Create `.env`:
 
-2. Create `.env` file (copy from template)
-   ```bash
-   cp .env.example .env
-   ```
-
-3. Update `.env` with your PostgreSQL credentials
-   ```
-   DB_HOST=localhost
-   DB_PORT=5432
-   DB_USER=postgres
-   DB_PASSWORD=your_password
-   DB_NAME=finguard
-   JWT_SECRET=your_secret_key_at_least_32_chars_long
-   PORT=8080
-   GIN_MODE=debug
-   ```
-
-4. Install dependencies
-   ```bash
-   go mod tidy
-   ```
-
-5. Run the server
-   ```bash
-   go run ./cmd/finguard
-   ```
-
-Server will start on `http://localhost:8080`
-
-### Testing
-
-#### Register a user
-```bash
-curl -X POST http://localhost:8080/api/v1/register \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "John Doe",
-    "email": "john@example.com",
-    "password": "SecurePassword123"
-  }'
+```env
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=postgres
+DB_PASSWORD=postgres
+DB_NAME=finguard
+JWT_SECRET=replace_with_a_strong_secret_min_32_chars
+PORT=8080
+GIN_MODE=debug
 ```
 
-#### Login
+### Run
+
 ```bash
-curl -X POST http://localhost:8080/api/v1/login \
-  -H "Content-Type: application/json" \
-  -d '{
-    "email": "john@example.com",
-    "password": "SecurePassword123"
-  }'
+go mod tidy
+go run ./cmd/finguard
 ```
 
-#### Access protected endpoint (with token)
-```bash
-curl -X POST http://localhost:8080/api/v1/admin/register \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <access_token_from_login>" \
-  -d '{
-    "name": "Admin User",
-    "email": "admin@example.com",
-    "password": "AdminPassword123",
-    "role": "admin"
-  }'
-```
+Server starts on `http://localhost:8080`.
 
-## Next Phases
+## Assumptions Made
 
-- **Phase 2**: Financial Records Management
-- **Phase 3**: Rate Limiting & Audit Logging
-- **Phase 4**: Advanced Reporting & Analytics
+1. Financial amounts are accepted as decimal strings and persisted using decimal-aware numeric columns.
+2. Category set is explicit and controlled via constants for predictable analytics grouping.
+3. Date inputs accept RFC3339 or `YYYY-MM-DD` for operational flexibility.
+4. Analysts are allowed read access across records (not only own records) to support insight workflows.
+5. Rate limiting is applied to protected API surface as abuse protection.
 
----
+## Tradeoffs Considered
 
-**Built with production standards in mind. Follow the 12-factor app principles.**
+1. **Decimal vs Float**
+   - Chosen: Decimal for monetary precision.
+   - Tradeoff: Slightly more parsing overhead but avoids rounding drift.
+
+2. **Soft Delete vs Hard Delete**
+   - Chosen: Soft delete for auditability and safer recovery.
+   - Tradeoff: Queries must account for deleted records, but GORM handles this by default.
+
+3. **Relational PostgreSQL vs NoSQL**
+   - Chosen: PostgreSQL for relational integrity, aggregations, and indexing.
+   - Tradeoff: Schema evolution needs migrations, but domain consistency improves.
+
+4. **Middleware RBAC vs Inline Controller Checks**
+   - Chosen: Middleware for centralized policy enforcement.
+   - Tradeoff: Adds route-level composition complexity but improves maintainability.
+
+5. **Single service query layer vs repository abstraction**
+   - Chosen: Service + GORM for faster delivery and clear logic ownership.
+   - Tradeoff: Larger service files, but still maintainable with explicit boundaries.
+
+## API Documentation
+
+- OpenAPI Spec: `api_docs.yaml`
+- Covers all auth, records, and dashboard endpoints with request/response schemas and security definitions.
+
+## Current Completion Status
+
+- Phase 1: Project setup + JWT auth + user model + base RBAC
+- Phase 2: Financial record model + CRUD + filtering/pagination/search
+- Phase 3: Dashboard summaries + trend analytics
+- Phase 4: Access control hardening + rate limiting + documentation updates
+
+FinGuard is structured to be clear, maintainable, and extensible for further enterprise features such as audit trails, policy engines, background jobs, and reporting exports.

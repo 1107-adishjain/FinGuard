@@ -20,23 +20,23 @@ func AuthMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		authHeader := c.GetHeader("Authorization")
 		if authHeader == "" {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "authorization header is required"})
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "authorization failed", "details": "authorization header is required"})
 			return
 		}
 
 		parts := strings.SplitN(authHeader, " ", 2)
 		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid authorization header format"})
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "authorization failed", "details": "authorization header format must be Bearer <token>"})
 			return
 		}
 
 		claims, err := helpers.VerifyJWT(parts[1])
 		if err != nil {
 			if errors.Is(err, helpers.ErrJWTSecretNotConfigured) {
-				c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "authentication is not configured"})
+				c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "authentication is not configured", "details": err.Error()})
 				return
 			}
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired token"})
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "authorization failed", "details": "invalid or expired token"})
 			return
 		}
 
