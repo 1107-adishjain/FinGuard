@@ -54,9 +54,13 @@ func main() {
 	// Setup router
 	router := routes.SetupRouter(application)
 
+	port:= config.PORT
+	if port == "" {
+		port = "8080"
+	}
 	// Create HTTP server
 	srv := &http.Server{
-		Addr:         ":" + config.PORT,
+		Addr:         ":" + port,
 		Handler:      router,
 		IdleTimeout:  60 * time.Minute,
 		ReadTimeout:  10 * time.Minute,
@@ -80,7 +84,7 @@ func main() {
 	}()
 
 	// Start server
-	log.Printf("✓ Starting FinGuard API on port %s", config.PORT)
+	log.Printf("✓ Starting FinGuard API on port %s", port)
 	err = srv.ListenAndServe()
 	if err != nil && err != http.ErrServerClosed {
 		log.Fatalf("Error starting server: %v", err)
