@@ -23,8 +23,8 @@ type Config struct {
 func LoadConfig() (*Config, error) {
 	err := godotenv.Load(".env")
 	if err != nil {
-		return nil, fmt.Errorf("error loading .env file: %w", err)
-	}
+    	fmt.Println("No .env file found, relying on system environment variables")
+	}	
 
 	cfg := &Config{
 		DBHost:     getEnv("DB_HOST", ""),
