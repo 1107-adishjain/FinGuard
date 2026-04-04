@@ -2,7 +2,6 @@ package middlewares
 
 import "github.com/gin-gonic/gin"
 
-// SecurityHeadersMiddleware adds baseline HTTP response headers against common web attacks.
 func SecurityHeadersMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Header("X-Content-Type-Options", "nosniff")

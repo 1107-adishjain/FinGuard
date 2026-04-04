@@ -44,7 +44,6 @@ type RegisterPayload struct {
 	Role     models.UserRole
 }
 
-// Register creates a new user account.
 func (s *AuthService) Register(ctx context.Context, payload RegisterPayload, creatorRole models.UserRole) (*models.User, error) {
 	email := strings.ToLower(strings.TrimSpace(payload.Email))
 	name := strings.TrimSpace(payload.Name)
@@ -92,7 +91,6 @@ func (s *AuthService) Register(ctx context.Context, payload RegisterPayload, cre
 	return user, nil
 }
 
-// Login authenticates a user and returns tokens.
 func (s *AuthService) Login(ctx context.Context, email, password string) (accessToken, refreshToken string, user *models.User, err error) {
 	normalizedEmail := strings.ToLower(strings.TrimSpace(email))
 

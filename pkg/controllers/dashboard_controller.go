@@ -18,7 +18,7 @@ func NewDashboardController(dashboardService *services.DashboardService) *Dashbo
 func (dc *DashboardController) GetSummary(c *gin.Context) {
 	summary, err := dc.dashboardService.GetSummary(c.Request.Context())
 	if err != nil {
-		writeError(c, http.StatusInternalServerError, "failed to fetch dashboard summary", err.Error())
+		writeError(c, http.StatusInternalServerError, "dashboard summary failed", err.Error())
 		return
 	}
 

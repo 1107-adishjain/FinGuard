@@ -18,47 +18,40 @@ import (
 )
 
 func main() {
-	// Load configuration
 	config, err := cfg.LoadConfig()
 	if err != nil {
-		log.Fatalf("Error loading config variables: %v", err)
+		log.Fatalf("load config: %v", err)
 	}
-	log.Println("✓ Config variables loaded successfully")
+	log.Println("config loaded")
 
-	// Set Gin mode
 	gin.SetMode(config.GinMode)
 
-	// Connect to database
 	db, err := database.NewPostgres(config)
 	if err != nil {
-		log.Fatalf("Error connecting to database: %v", err)
+		log.Fatalf("connect database: %v", err)
 	}
-	log.Println("✓ Connected to database successfully")
+	log.Println("database connected")
 
-	// Auto-migrate models
 	err = db.AutoMigrate(&models.User{})
 	if err != nil {
-		log.Fatalf("Error migrating user model: %v", err)
+		log.Fatalf("migrate user model: %v", err)
 	}
-	log.Println("✓ User model migration completed successfully")
+	log.Println("user model migrated")
 
 	err = db.AutoMigrate(&models.FinancialRecord{})
 	if err != nil {
-		log.Fatalf("Error migrating financial record model: %v", err)
+		log.Fatalf("migrate financial record model: %v", err)
 	}
-	log.Println("✓ Financial record model migration completed successfully")
+	log.Println("financial record model migrated")
 
-	// Initialize application
 	application := app.New(config, db)
 
-	// Setup router
 	router := routes.SetupRouter(application)
 
-	port:= config.PORT
+	port := config.PORT
 	if port == "" {
 		port = "8080"
 	}
-	// Create HTTP server
 	srv := &http.Server{
 		Addr:         ":" + port,
 		Handler:      router,
@@ -67,15 +60,13 @@ func main() {
 		WriteTimeout: 10 * time.Minute,
 	}
 
-	// Channel to receive shutdown errors
 	shutdownErrors := make(chan error)
 
-	// Graceful shutdown handler
 	go func() {
 		quit := make(chan os.Signal, 1)
 		signal.Notify(quit, os.Interrupt, syscall.SIGTERM, syscall.SIGINT)
 		s := <-quit
-		log.Printf("Received shutdown signal: %v", s)
+		log.Printf("shutdown signal: %v", s)
 
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
@@ -83,17 +74,15 @@ func main() {
 		shutdownErrors <- srv.Shutdown(ctx)
 	}()
 
-	// Start server
-	log.Printf("✓ Starting FinGuard API on port %s", port)
+	log.Printf("starting server on :%s", port)
 	err = srv.ListenAndServe()
 	if err != nil && err != http.ErrServerClosed {
-		log.Fatalf("Error starting server: %v", err)
+		log.Fatalf("start server: %v", err)
 	}
 
-	// Wait for shutdown to complete
 	shutdownErr := <-shutdownErrors
 	if shutdownErr != nil {
-		log.Fatalf("Error during server shutdown: %v", shutdownErr)
+		log.Fatalf("shutdown server: %v", shutdownErr)
 	}
-	log.Println("✓ Server shutdown gracefully")
+	log.Println("server stopped")
 }

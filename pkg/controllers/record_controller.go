@@ -156,7 +156,7 @@ func (rc *RecordController) ListRecords(c *gin.Context) {
 
 	result, err := rc.recordService.ListRecords(c.Request.Context(), params)
 	if err != nil {
-		writeError(c, http.StatusInternalServerError, "failed to list records", err.Error())
+		writeError(c, http.StatusInternalServerError, "list records failed", err.Error())
 		return
 	}
 
@@ -256,7 +256,7 @@ func (rc *RecordController) handleRecordError(c *gin.Context, err error) {
 	case errors.Is(err, services.ErrInvalidRecordType), errors.Is(err, services.ErrInvalidRecordCategory):
 		writeError(c, http.StatusBadRequest, "validation failed", err.Error())
 	default:
-		writeError(c, http.StatusInternalServerError, "record operation failed", err.Error())
+		writeError(c, http.StatusInternalServerError, "record request failed", err.Error())
 	}
 }
 

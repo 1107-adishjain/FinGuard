@@ -39,7 +39,6 @@ type TokenResponse struct {
 	User        UserResponse `json:"user"`
 }
 
-// Register handles user registration.
 func Register(app *app.Application) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var req RegisterRequest
@@ -68,7 +67,7 @@ func Register(app *app.Application) gin.HandlerFunc {
 			case errors.Is(err, services.ErrAdminRoleForbidden):
 				writeError(c, http.StatusForbidden, "registration failed", err.Error())
 			default:
-				writeError(c, http.StatusInternalServerError, "failed to register user", err.Error())
+				writeError(c, http.StatusInternalServerError, "registration failed", err.Error())
 			}
 			return
 		}
@@ -77,7 +76,6 @@ func Register(app *app.Application) gin.HandlerFunc {
 	}
 }
 
-// Login handles user authentication and returns tokens.
 func Login(app *app.Application) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var req LoginRequest
@@ -95,7 +93,7 @@ func Login(app *app.Application) gin.HandlerFunc {
 			case errors.Is(err, services.ErrInactiveUser):
 				writeError(c, http.StatusForbidden, "login failed", err.Error())
 			default:
-				writeError(c, http.StatusInternalServerError, "failed to login", err.Error())
+				writeError(c, http.StatusInternalServerError, "login failed", err.Error())
 			}
 			return
 		}

@@ -46,7 +46,7 @@ func NewUserController(userService *services.UserService) *UserController {
 func (uc *UserController) ListUsers(c *gin.Context) {
 	users, err := uc.userService.ListUsers(c.Request.Context())
 	if err != nil {
-		writeError(c, http.StatusInternalServerError, "failed to list users", err.Error())
+		writeError(c, http.StatusInternalServerError, "list users failed", err.Error())
 		return
 	}
 
@@ -117,7 +117,7 @@ func (uc *UserController) handleUserManagementError(c *gin.Context, err error) {
 	case errors.Is(err, services.ErrInvalidUserStatus), errors.Is(err, services.ErrInvalidUserRole):
 		writeError(c, http.StatusBadRequest, "validation failed", err.Error())
 	default:
-		writeError(c, http.StatusInternalServerError, "user operation failed", err.Error())
+		writeError(c, http.StatusInternalServerError, "user request failed", err.Error())
 	}
 }
 

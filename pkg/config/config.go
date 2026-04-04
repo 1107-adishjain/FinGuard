@@ -7,7 +7,6 @@ import (
 	"github.com/joho/godotenv"
 )
 
-// Config stores all runtime configuration loaded from environment variables.
 type Config struct {
 	DBHost     string
 	DBPort     string
@@ -19,12 +18,11 @@ type Config struct {
 	GinMode    string
 }
 
-// LoadConfig reads environment variables from .env file and process environment.
 func LoadConfig() (*Config, error) {
 	err := godotenv.Load(".env")
 	if err != nil {
-    	fmt.Println("No .env file found, relying on system environment variables")
-	}	
+		fmt.Println("no .env file found; using environment variables")
+	}
 
 	cfg := &Config{
 		DBHost:     getEnv("DB_HOST", ""),

@@ -12,7 +12,6 @@ import (
 
 var ErrJWTSecretNotConfigured = errors.New("jwt secret is not configured")
 
-// Claims are custom JWT claims used by FinGuard.
 type Claims struct {
 	UserID string          `json:"user_id"`
 	Email  string          `json:"email"`
@@ -20,7 +19,6 @@ type Claims struct {
 	jwt.RegisteredClaims
 }
 
-// GenerateJWT creates access and refresh tokens for the given user.
 func GenerateJWT(userID uuid.UUID, email string, role models.UserRole) (accessToken, refreshToken string, err error) {
 	secret, err := getJWTSecret()
 	if err != nil {
@@ -68,7 +66,6 @@ func GenerateJWT(userID uuid.UUID, email string, role models.UserRole) (accessTo
 	return accessToken, refreshToken, nil
 }
 
-// VerifyJWT parses and validates a JWT string.
 func VerifyJWT(tokenString string) (*Claims, error) {
 	secret, err := getJWTSecret()
 	if err != nil {

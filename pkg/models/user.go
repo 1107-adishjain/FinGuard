@@ -23,7 +23,6 @@ const (
 	StatusInactive UserStatus = "inactive"
 )
 
-// User stores account and access-control information.
 type User struct {
 	ID           uuid.UUID      `json:"id" gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
 	Name         string         `json:"name" gorm:"size:120;not null"`

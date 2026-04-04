@@ -15,7 +15,6 @@ const (
 	ContextUserEmailKey = "authenticated_user_email"
 )
 
-// AuthMiddleware validates bearer JWT and injects identity claims into context.
 func AuthMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		authHeader := c.GetHeader("Authorization")

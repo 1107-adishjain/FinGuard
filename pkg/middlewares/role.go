@@ -7,12 +7,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// RoleMiddleware authorizes requests based on required roles.
 type RoleAuth struct {
 	AllowedRoles []models.UserRole
 }
 
-// NewRoleMiddleware creates role-based authorization middleware.
 func NewRoleMiddleware(allowedRoles ...models.UserRole) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		roleValue, exists := c.Get(ContextUserRoleKey)
@@ -46,22 +44,18 @@ func NewRoleMiddleware(allowedRoles ...models.UserRole) gin.HandlerFunc {
 	}
 }
 
-// AllowDashboardSummaryRoles allows viewer, analyst, and admin for summary access.
 func AllowDashboardSummaryRoles() gin.HandlerFunc {
 	return NewRoleMiddleware(models.RoleViewer, models.RoleAnalyst, models.RoleAdmin)
 }
 
-// AllowRecordReadRoles allows analyst and admin for record read endpoints.
 func AllowRecordReadRoles() gin.HandlerFunc {
 	return NewRoleMiddleware(models.RoleAnalyst, models.RoleAdmin)
 }
 
-// AllowRecordWriteRoles allows admin only for record mutations.
 func AllowRecordWriteRoles() gin.HandlerFunc {
 	return NewRoleMiddleware(models.RoleAdmin)
 }
 
-// AllowAdminOnly allows admin-only management endpoints.
 func AllowAdminOnly() gin.HandlerFunc {
 	return NewRoleMiddleware(models.RoleAdmin)
 }

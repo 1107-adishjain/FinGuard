@@ -11,7 +11,6 @@ import (
 	"golang.org/x/time/rate"
 )
 
-// SetupRouter initializes the API routes and middleware chain.
 func SetupRouter(application *app.Application) *gin.Engine {
 	router := gin.Default()
 	router.Use(middlewares.SecurityHeadersMiddleware())
